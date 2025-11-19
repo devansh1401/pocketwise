@@ -1,0 +1,6 @@
+# Keep config.ts out of git to protect API keys
+# config.ts
+
+# After initial setup, uncomment the line above to prevent
+# accidentally committing your API key
+

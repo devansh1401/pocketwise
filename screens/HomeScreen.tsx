@@ -10,7 +10,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { getTransactions } from '../storage';
-import { Transaction } from '../types';
+import { getBudgets } from '../budgetStorage';
+import { Transaction, Budget } from '../types';
 
 interface HomeScreenProps {
   onNavigate: (screen: string) => void;
@@ -18,11 +19,16 @@ interface HomeScreenProps {
 
 export default function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = async () => {
-    const data = await getTransactions();
-    setTransactions(data);
+    const [transactionData, budgetData] = await Promise.all([
+      getTransactions(),
+      getBudgets(),
+    ]);
+    setTransactions(transactionData);
+    setBudgets(budgetData);
   };
 
   useEffect(() => {
@@ -45,6 +51,42 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
 
   const balance = income - expense;
 
+  // Check for budget alerts
+  const getBudgetAlerts = () => {
+    const now = new Date();
+    const alerts: { budget: Budget; spent: number; percentage: number }[] = [];
+
+    budgets.forEach((budget) => {
+      let cutoffDate: Date;
+      if (budget.period === 'daily') {
+        cutoffDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      } else if (budget.period === 'weekly') {
+        cutoffDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else {
+        cutoffDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      }
+
+      const spent = transactions
+        .filter(
+          (t) =>
+            t.type === 'expense' &&
+            t.category === budget.category &&
+            new Date(t.date) >= cutoffDate
+        )
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const percentage = (spent / budget.amount) * 100;
+
+      if (percentage >= 80) {
+        alerts.push({ budget, spent, percentage });
+      }
+    });
+
+    return alerts;
+  };
+
+  const budgetAlerts = getBudgetAlerts();
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
@@ -52,7 +94,66 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        <Text style={styles.title}>PocketWise</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>PocketWise</Text>
+          <Text style={styles.subtitle}>✨ AI-Powered Finance</Text>
+        </View>
+
+        {/* Quick Action Buttons */}
+        <View style={styles.quickActions}>
+          <Pressable
+            style={styles.quickActionButton}
+            onPress={() => onNavigate('analytics')}
+          >
+            <MaterialIcons name="bar-chart" size={20} color="#8b5cf6" />
+            <Text style={styles.quickActionText}>Analytics</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickActionButton}
+            onPress={() => onNavigate('budget')}
+          >
+            <MaterialIcons name="account-balance-wallet" size={20} color="#10b981" />
+            <Text style={styles.quickActionText}>Budgets</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickActionButton}
+            onPress={() => onNavigate('history')}
+          >
+            <MaterialIcons name="history" size={20} color="#06b6d4" />
+            <Text style={styles.quickActionText}>History</Text>
+          </Pressable>
+        </View>
+
+        {/* Budget Alerts */}
+        {budgetAlerts.length > 0 && (
+          <View style={styles.alertsSection}>
+            {budgetAlerts.map(({ budget, spent, percentage }) => (
+              <Pressable
+                key={budget.id}
+                style={[
+                  styles.alertCard,
+                  percentage >= 100 && styles.alertCardDanger,
+                ]}
+                onPress={() => onNavigate('budget')}
+              >
+                <MaterialIcons
+                  name={percentage >= 100 ? 'error' : 'warning'}
+                  size={20}
+                  color={percentage >= 100 ? '#ef4444' : '#f59e0b'}
+                />
+                <View style={styles.alertContent}>
+                  <Text style={styles.alertTitle}>
+                    {percentage >= 100 ? '⚠️ Budget Exceeded' : '⚡ Budget Alert'}
+                  </Text>
+                  <Text style={styles.alertText}>
+                    {budget.category}: ${spent.toFixed(2)} / ${budget.amount.toFixed(2)} ({percentage.toFixed(0)}%)
+                  </Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={20} color="#6b7280" />
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         <View style={styles.balanceCard}>
           <Text style={styles.balanceLabel}>Total Balance</Text>
@@ -155,13 +256,68 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f9fafb',
   },
+  titleRow: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    marginBottom: 16,
+  },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
     color: '#111827',
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 4,
+  },
+  quickActions: {
+    flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingTop: 16,
-    marginBottom: 24,
+    gap: 8,
+    marginBottom: 16,
+  },
+  quickActionButton: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    alignItems: 'center',
+    gap: 4,
+  },
+  quickActionText: {
+    fontSize: 11,
+    color: '#6b7280',
+    fontWeight: '500',
+  },
+  alertsSection: {
+    paddingHorizontal: 16,
+    gap: 8,
+    marginBottom: 16,
+  },
+  alertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fef3c7',
+    borderRadius: 12,
+    padding: 12,
+    gap: 12,
+  },
+  alertCardDanger: {
+    backgroundColor: '#fee2e2',
+  },
+  alertContent: {
+    flex: 1,
+  },
+  alertTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  alertText: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 2,
   },
   balanceCard: {
     backgroundColor: '#10b981',

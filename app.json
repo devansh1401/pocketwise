@@ -1,30 +1,51 @@
 {
   "expo": {
-    "name": "pocketwise",
+    "name": "PocketWise",
     "slug": "pocketwise",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "description": "AI-Powered Finance Tracker - Scan bills, track budgets, and manage your money smartly",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pocketwise.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "PocketWise needs camera access to scan bills and receipts for automatic data entry.",
+        "NSPhotoLibraryUsageDescription": "PocketWise needs photo library access to select bills and receipts for automatic data entry."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
+      "package": "com.pocketwise.app",
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow PocketWise to access your camera to scan bills and receipts.",
+          "photosPermission": "Allow PocketWise to access your photos to select bills and receipts."
+        }
+      ]
+    ]
   }
 }
